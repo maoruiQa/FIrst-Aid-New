@@ -6,7 +6,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 
 
 def method(source, signature):
@@ -109,6 +110,7 @@ STUBS = r"""
     static class ForgeGui extends Gui {}
     static class Minecraft {static Minecraft INSTANCE=new Minecraft();Player player;static Minecraft getInstance(){return INSTANCE;}}
     static class RenderPipelines {static Object GUI_TEXTURED=new Object();}
+    static class GuiPipeline {static Object TEXTURED=new Object();}
     static class ResourceLocation {
         String name;ResourceLocation(String s){name=s;} static ResourceLocation withDefaultNamespace(String s){return new ResourceLocation(s);}
         public String toString(){return name;}
@@ -196,8 +198,18 @@ for index, module in enumerate(MODULES):
     call = f"Hearts{index}.renderHealth(" + ("" if modern and module.startswith("fabric") else "gui,") + "320,240,g);"
     entry = client.parent / "mixin/client/GuiMixin.java" if module.startswith("fabric") else client / "ClientEventHandler.java"
     hook = method(entry.read_text(encoding="utf-8"), "private void firstaid$" + ("extractHearts(" if modern else "renderHearts(")) if module.startswith("fabric") else method(entry.read_text(encoding="utf-8"), "public static void preRender(")
-    assert "vanillaHealthBarMode" not in hook and "VanillaHealthCalculation" not in hook, module
-    assert "ci.cancel();" in hook or "event.setCanceled(true);" in hook, module
+    assert "VanillaHealthCalculation" not in hook, module
+    # NORMAL keeps vanilla hearts; HIDE draws only the First Aid absorption hearts in their place.
+    assert "vanillaHealthBarMode" in hook and ("ci.cancel();" in hook or "event.setCanceled(true);" in hook), module
+    if module.startswith("fabric"):
+        assert hook.index("VanillaHealthbarMode.NORMAL") < hook.index("ci.cancel();") < hook.index("FirstaidIngameGui.renderHealth("), module
+        assert "VanillaHealthbarMode.HIGHLIGHT_CRITICAL_PATH" in hook and "VanillaHealthBarRenderer.renderCriticalPath(" in hook, module
+    else:
+        assert "VanillaHealthbarMode.HIDE" in hook, module
+        assert hook.index("VanillaHealthbarMode.HIDE") < hook.index("event.setCanceled(true);") < hook.index("FirstaidIngameGui.renderHealth("), module
+        mixin = (client.parent / "mixin/client/HudHeartsMixin.java").read_text(encoding="utf-8")
+        assert "VanillaHealthbarMode.HIGHLIGHT_CRITICAL_PATH" in mixin and "VanillaHealthBarRenderer.renderCriticalPath(" in mixin, module
+        assert '"client.HudHeartsMixin"' in (ROOT / module / "src/main/resources/firstaid.mixins.json").read_text(encoding="utf-8"), module
     tests.append(f"""
         for(float amount:new float[]{{0,0.25F,1,2,3,20,21,23,60}}) for(boolean hardcore:new boolean[]{{false,true}}) {{
             Player p=new Player();p.absorption=amount;p.hardcore=hardcore;p.poison=p.wither=p.frozen=true;
@@ -215,7 +227,7 @@ for index, module in enumerate(MODULES):
                 check(bg.x==heart.x&&bg.y==heart.y&&heart.w==9&&heart.h==9);
             }}
         }}
-        System.out.println("PASS {module}: absorption-only HUD, half hearts, left anchor, rows, hardcore and status-independent gold sprites; all config modes intercepted");
+        System.out.println("PASS {module}: absorption-only HUD, half hearts, left anchor, rows, hardcore and status-independent gold sprites; health bar modes dispatched");
     """)
 
 # The native player save/data is authoritative, never overwritten by legacy limb copies.

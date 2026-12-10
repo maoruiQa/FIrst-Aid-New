@@ -16,6 +16,7 @@
     "PlayerDimensionsMixin",
     "PlayerPoseMixin",
     "PlayerEntityMixin",
+    "ServerPlayerDeathMixin",
     "ProjectileMixin",
     "MilkBucketItemMixin"
   ],

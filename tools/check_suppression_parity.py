@@ -17,7 +17,7 @@ def method(source, signature):
 
 
 classes, tests = [], []
-for index, version in enumerate(("1.21.1", "26.2", "26.3")):
+for index, version in enumerate(("1.21.1", "26.2", "26.3", "26.4")):
     for loader in ("fabric", "neoforge"):
         module = ROOT / f"{loader}{version}"
         client = module / ("src/client/java" if loader == "fabric" else "src/main/java") / "ichttt/mods/firstaid/client"

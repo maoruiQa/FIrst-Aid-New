@@ -20,6 +20,7 @@ package ichttt.mods.firstaid.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import ichttt.mods.firstaid.FirstAid;
+import ichttt.mods.firstaid.client.util.ArmorTooltipHelper;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import ichttt.mods.firstaid.FirstAidConfig;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPartHealer;
@@ -38,7 +39,6 @@ import ichttt.mods.firstaid.common.RegistryObjects;
 import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import ichttt.mods.firstaid.common.network.MessageApplyHealingItem;
 import ichttt.mods.firstaid.common.network.MessageClientRequest;
-import ichttt.mods.firstaid.common.util.ArmorUtils;
 import ichttt.mods.firstaid.common.util.CommonUtils;
 import ichttt.mods.firstaid.common.util.PlayerSizeHelper;
 import net.minecraft.ChatFormatting;
@@ -59,7 +59,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
@@ -77,7 +76,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-import java.text.DecimalFormat;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -89,7 +87,6 @@ public class ClientEventHandler {
         TinnitusCommands.register(event.getDispatcher());
     }
 
-    private static final DecimalFormat FORMAT = new DecimalFormat("#.##");
     private static final NamedGuiOverlay PLAYER_HEALTH_LAYER = VanillaGuiOverlay.PLAYER_HEALTH.type();
     private static final int GIVE_UP_HOLD_TICKS = 20 * 3;
     private static final int RESCUE_HOLD_TICKS = PlayerDamageModel.getRescueDurationTicks();
@@ -125,6 +122,9 @@ public class ClientEventHandler {
                 clearUnconsciousClientInput(mc.player, canCrawlWhileDowned(mc.player));
             }
             return;
+        }
+        if (FirstAidConfig.tickClientConfig() && (!FirstAidConfig.CLIENT.tinnitusEnabled.get() || !FirstAidConfig.CLIENT.enableSounds.get())) {
+            TinnitusSoundController.clear();
         }
         TinnitusSoundController.tick(mc);
         KnockdownNoticeClient.tick(mc);
@@ -287,6 +287,10 @@ public class ClientEventHandler {
         if (!PLAYER_HEALTH_LAYER.equals(event.getOverlay())) {
             return;
         }
+        if (FirstAidConfig.CLIENT.vanillaHealthBarMode.get() != FirstAidConfig.Client.VanillaHealthbarMode.HIDE) {
+            // Vanilla hearts; HudHeartsMixin highlights the critical path when asked to.
+            return;
+        }
         event.setCanceled(true);
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode == null || !mc.gameMode.canHurtPlayer() || mc.options.hideGui || mc.player == null) {
@@ -329,26 +333,10 @@ public class ClientEventHandler {
         }
     }
 
-    private static Component makeArmorMsg(double value) {
-        return Component.translatable("firstaid.specificarmor", FORMAT.format(value)).withStyle(ChatFormatting.BLUE);
-    }
-
-    private static Component makeToughnessMsg(double value) {
-        return Component.translatable("firstaid.specifictoughness", FORMAT.format(value)).withStyle(ChatFormatting.BLUE);
-    }
-
-    private static <T> void replaceOrAppend(List<T> list, T search, T replace) {
-        int index = list.indexOf(search);
-        if (FirstAidConfig.CLIENT.armorTooltipMode.get() == FirstAidConfig.Client.TooltipMode.REPLACE && index >= 0) {
-            list.set(index, replace);
-        } else {
-            list.add(replace);
-        }
-    }
-
     @SubscribeEvent
     public static void tooltipItems(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        ArmorTooltipHelper.apply(stack, event.getToolTip());
         Item item = stack.getItem();
         if (item == RegistryObjects.MORPHINE.get()) {
             event.getToolTip().add(Component.translatable("firstaid.tooltip.morphine",
@@ -366,25 +354,6 @@ public class ClientEventHandler {
         }
 
 
-        if (FirstAidConfig.CLIENT.armorTooltipMode.get() != FirstAidConfig.Client.TooltipMode.NONE) {
-            if (item instanceof ArmorItem armor) {
-                List<Component> tooltip = event.getToolTip();
-
-                double normalArmor = ArmorUtils.getArmor(stack, armor.getEquipmentSlot());
-                double totalArmor = ArmorUtils.applyArmorModifier(armor.getEquipmentSlot(), normalArmor);
-                if (totalArmor > 0D) {
-                    Component original = Component.translatable("attribute.modifier.plus.0", FORMAT.format(normalArmor), Component.translatable("attribute.name.generic.armor")).withStyle(ChatFormatting.BLUE);
-                    replaceOrAppend(tooltip, original, makeArmorMsg(totalArmor));
-                }
-
-                double normalToughness = ArmorUtils.getArmorToughness(stack, armor.getEquipmentSlot());
-                double totalToughness = ArmorUtils.applyToughnessModifier(armor.getEquipmentSlot(), normalToughness);
-                if (totalToughness > 0D) {
-                    Component original = Component.translatable("attribute.modifier.plus.0", FORMAT.format(normalToughness), Component.translatable("attribute.name.generic.armor_toughness")).withStyle(ChatFormatting.BLUE);
-                    replaceOrAppend(tooltip, original, makeToughnessMsg(totalToughness));
-                }
-            }
-        }
         if (item instanceof PotionItem) {
             List<MobEffectInstance> list = PotionUtils.getMobEffects(stack);
             if (!list.isEmpty()) {
@@ -487,7 +456,9 @@ public class ClientEventHandler {
                 .append(Component.literal(ClientHooks.SHOW_WOUNDS.getTranslatedKeyMessage().getString()).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD, ChatFormatting.UNDERLINE))
                 .append(Component.literal(" to open the health UI and inspect or treat body parts.").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
-                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE));
+                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
+                .append(Component.translatable("firstaid.login.hud").withStyle(ChatFormatting.GREEN));
         mc.player.sendSystemMessage(message);
     }
 

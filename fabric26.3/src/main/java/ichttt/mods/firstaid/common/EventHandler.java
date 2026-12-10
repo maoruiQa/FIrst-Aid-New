@@ -56,6 +56,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundSource;
@@ -121,6 +122,7 @@ public final class EventHandler {
 
    public static void registerServerEvents() {
       ServerTickEvents.END_LEVEL_TICK.register(EventHandler::tickPlayers);
+      ServerTickEvents.END_SERVER_TICK.register(EventHandler::checkConfigFiles);
       EntitySleepEvents.STOP_SLEEPING.register(EventHandler::onStopSleeping);
       LootTableEvents.MODIFY.register(EventHandler::onLootTableModify);
       CommandRegistrationCallback.EVENT.register((CommandRegistrationCallback)(dispatcher, registryAccess, environment) -> {
@@ -155,6 +157,27 @@ public final class EventHandler {
             if (!(victim instanceof Player)) onOffensiveDamage(victim, source);
         });
       AttackBlockCallback.EVENT.register(EventHandler::onBlockAttack);
+   }
+
+   private static void checkConfigFiles(MinecraftServer server) {
+      if (server.getTickCount() % 20 == 0 && FirstAidConfig.reloadServerIfChanged()) {
+         onServerConfigFileChanged(server);
+      }
+   }
+
+   /** Applies firstaid-server.json edits made while the server runs, like the matching commands do. */
+   private static void onServerConfigFileChanged(MinecraftServer server) {
+      FirstAidCommand.refreshNaturalRegenState(server.createCommandSourceStack());
+      KnockdownNotices.broadcastIfChanged(server);
+      for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+         FirstAidNetworking.sendServerConfig(player);
+         if (CommonUtils.getDamageModel(player) instanceof PlayerDamageModel model) {
+            model.refreshMaxHealth(player);
+            model.refreshRescueWakeUpState(player);
+            model.refreshPainState(player);
+            FirstAidNetworking.sendDamageModelSync(player, model, FirstAidConfig.SERVER.scaleMaxHealth.get());
+         }
+      }
    }
 
    public static void recordProjectileHit(Player player, Entity projectile, Vec3 hitPosition) {

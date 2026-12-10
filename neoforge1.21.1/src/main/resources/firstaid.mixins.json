@@ -4,6 +4,7 @@
   "package": "ichttt.mods.firstaid.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ServerPlayerDeathMixin",
     "FoodDataMixin",
     "RegenerationMobEffectMixin",
     "ThrownEnderpearlMixin",
@@ -15,6 +16,7 @@
     "ProjectileMixin"
   ],
   "client": [
+    "client.HudHeartsMixin",
     "client.GameRendererMixin",
     "client.GameRendererPostAccessor",
     "client.PostChainAccessor",

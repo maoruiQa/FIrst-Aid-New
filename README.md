@@ -6,34 +6,35 @@ Original project: [First Aid on CurseForge](https://www.curseforge.com/minecraft
 
 ---
 
-## 1.3.6
+## 1.3.7
 
-**1.3.6** gives server administrators control over combat adrenaline, so horde-heavy modpacks no longer push every fight to tier V. It applies across all seven maintained builds.
+**1.3.7** adds Minecraft 26.4, fixes doubled death messages, and puts every HUD setting behind a command, including the vanilla heart bar. It applies across all nine maintained builds.
 
 ### What's new
 
-- **Tier cap:** `/firstaid adrenaline maxlevel <0-5>` (`adrenalineMaxLevel`) sets the highest tier that hits, near misses and nearby enemies can build. Injectors still reach full strength.
-- **Hit tuning:** `attackgain <0-2>` scales adrenaline from hitting enemies (`0` turns it off), `attackcooldown <ticks>` spaces out counted hits for fast weapons, and `attackhold <ticks>` sets how long adrenaline holds after a hit.
-- **One swing, one hit:** Hits in the same tick (sweeps, multishot, piercing) now count once. Sweeping four mobs reaches tier V after about 13 seconds instead of 3; single-target combat is unchanged.
-- **Forge 1.20.1 fix:** Projectile near misses add adrenaline again, as on the other loaders.
-- **Forge and NeoForge fix:** `/firstaid` settings issued in quick succession are no longer lost to the background reload of `firstaid-server.toml`. Fabric was not affected.
-- Suggested preset for horde-heavy packs: `maxlevel 2`, `attackgain 0.5`, `attackcooldown 10` (see Adrenaline in the Command Setup Guide).
+- **Minecraft 26.4:** new Fabric and NeoForge builds with the full feature set.
+- **One death message per death:** a lethal hit no longer shows the vanilla message followed by a second "died" message.
+- **Heart bar and HUD commands:** `/firstaid hud` lists your HUD settings and changes them without OP: `healthbar normal`, `highlight_critical_path` or `hide`, overlay style, position, offset, transparency, visibility, flashing, armor tooltip and more. `/firstaid sounds on|off` toggles First Aid sounds. Changes save to the client config and show on the next frame.
+- **Config files apply while playing:** edits to the First Aid client and server config files now take effect without restarting, on every loader.
+- **Armor tooltip setting fixed:** `armorTooltipMode` (`replace`, `append`, `none`) now changes armor tooltips as described.
 
-### Supported builds (1.3.6)
+### Supported builds (1.3.7)
 
 | Artifact | Loader | Minecraft |
 |----------|--------|-----------|
-| `firstaid-1.3.6+forge1.20.1` | Forge | 1.20.1 |
-| `firstaid-1.3.6+fabric1.21.1` | Fabric | 1.21.1 |
-| `firstaid-1.3.6+neoforge1.21.1` | NeoForge | 1.21.1 |
-| `firstaid-1.3.6+fabric26.2` | Fabric | 26.2 |
-| `firstaid-1.3.6+neoforge26.2` | NeoForge | 26.2 |
-| `firstaid-1.3.6+fabric26.3` | Fabric | 26.3 |
-| `firstaid-1.3.6+neoforge26.3` | NeoForge | 26.3 |
+| `firstaid-1.3.7+forge1.20.1` | Forge | 1.20.1 |
+| `firstaid-1.3.7+fabric1.21.1` | Fabric | 1.21.1 |
+| `firstaid-1.3.7+neoforge1.21.1` | NeoForge | 1.21.1 |
+| `firstaid-1.3.7+fabric26.2` | Fabric | 26.2 |
+| `firstaid-1.3.7+neoforge26.2` | NeoForge | 26.2 |
+| `firstaid-1.3.7+fabric26.3` | Fabric | 26.3 |
+| `firstaid-1.3.7+neoforge26.3` | NeoForge | 26.3 |
+| `firstaid-1.3.7+fabric26.4` | Fabric | 26.4 |
+| `firstaid-1.3.7+neoforge26.4` | NeoForge | 26.4 |
 
-The 1.21.11 and 26.1 modules are legacy-only and no longer supported. The network protocol is unchanged from 1.3.5 (Forge `7.1`); the new settings are server-side.
+The 1.21.11 and 26.1 modules are legacy-only and no longer supported. The network protocol is unchanged from 1.3.6 (Forge `7.1`).
 
-Full notes: [1.3.6](./1.3.6changelog.md) · [1.3.5](./1.3.5changelog.md) · [1.3.4](./1.3.4changelog.md) · [1.3.3](./1.3.3changelog.md) · [1.3.2](./1.3.2changelog.md) · [1.3.1](./1.3.1changelog.md)
+Full notes: [1.3.7](./1.3.7changelog.md) · [1.3.6](./1.3.6changelog.md) · [1.3.5](./1.3.5changelog.md) · [1.3.4](./1.3.4changelog.md) · [1.3.3](./1.3.3changelog.md) · [1.3.2](./1.3.2changelog.md) · [1.3.1](./1.3.1changelog.md)
 
 ---
 
@@ -117,7 +118,7 @@ Available to every player without OP permission; changes affect only your own cl
 The client config contains `tinnitusEnabled` (default `true`) and `tinnitusDurationPercent`
 (default `75`, integer range `1`–`400`). Fabric stores these in
 `config/firstaid/firstaid-client.json`; Forge and NeoForge use `config/firstaid-client.toml`
-under `[Misc]`. Commands save immediately; file edits take effect after restarting the client.
+under `[Misc]`. Commands save immediately, and edits to the file apply while the game is running.
 Disabling tinnitus immediately stops injury and morphine ringing. Duration changes apply to
 new sounds; values above 100 loop the clip without changing its pitch. At pitch 1, the default
 75% lasts about 7.94 seconds. Suppression itself no longer triggers tinnitus.
@@ -160,7 +161,7 @@ python tools/check_adrenaline_limits.py
 python tools/check_adrenaline_runtime.py
 ```
 
-Suppression camera feedback is identical across all seven maintained modules. Horizontal
+Suppression camera feedback is identical across all nine maintained modules. Horizontal
 and vertical sway and near-miss kicks are about 40% of the previous amplitudes.
 Vertical sway is subtle (about a quarter of the horizontal amplitude). A centered roll rocks
 the horizon around the view axis at about 7.13 Hz (1.6 times the previous frequency)
@@ -180,7 +181,7 @@ reduction increases gradually. With the default 1.7 multiplier and default injur
 high-pressure Slowness starts at about 29% aggregate leg/foot health and Mining Fatigue at
 32.5% aggregate arm health, both capped at level I. Thresholds already at or below 50%
 are preserved, including stricter datapack thresholds. Fabric and NeoForge use matching
-overlay parameters; NeoForge 26.2/26.3 renders the status overlay once through its HUD layer.
+overlay parameters; NeoForge 26.2/26.3/26.4 renders the status overlay once through its HUD layer.
 Adrenaline injection immediately sets suppression to 100%, holds it for 15 seconds,
 and synchronizes the level to the client. It retains Absorption II, brief regeneration and rescue. Movement and attack speed
 come from pressure alone, with visible Adrenaline Speed, Adrenaline Attack Speed and Adrenaline Strength effects
@@ -221,10 +222,47 @@ and exits the test client. Pass module names to check a subset, for example
 Runtime logs and results are written under each module's `build/` directory.
 
 Pain blur eases toward its target and interpolates between ticks, including during
-healing, pain relief, and effect-tier changes. On 26.2/26.3, a per-frame uniform updates
+healing, pain relief, and effect-tier changes. On 26.2/26.3/26.4, a per-frame uniform updates
 the blur pass; morphine color effects retain that pass while existing blur fades out.
 The pain-blur check exercises transitions, interpolation, reset, and shader wiring
-across all seven maintained modules.
+across all nine maintained modules.
+
+#### HUD and heart bar (personal)
+
+Available to every player without OP permission; changes affect only your own client and are saved to the client config right away.
+
+```mcfunction
+/firstaid hud
+/firstaid hud healthbar normal
+/firstaid hud healthbar highlight_critical_path
+/firstaid hud healthbar hide
+/firstaid hud overlay player_model
+/firstaid hud position top_left
+/firstaid hud offset 0 1
+/firstaid hud alpha 50
+/firstaid hud duration -1
+/firstaid hud flash on
+/firstaid hud indicators off
+/firstaid hud armortooltip replace
+/firstaid hud eastereggs on
+/firstaid hud reset
+/firstaid sounds off
+```
+
+- `/firstaid hud` lists the current settings.
+- `healthbar` controls the vanilla heart bar:
+  - `hide` (default) replaces it with First Aid's absorption-only hearts.
+  - `normal` shows the vanilla hearts alongside the First Aid HUD.
+  - `highlight_critical_path` also shows the vanilla hearts, and draws the hearts covering your weakest critical part (head or body) in the hardcore style. That is how much health stands between you and death.
+- `overlay` picks the First Aid HUD: `off`, `numbers`, `hearts`, `player_model` or `player_model_4_colors`.
+- `position` picks a corner: `top_left`, `top_right`, `bottom_right` or `bottom_left`. `offset <x> <y>` moves the HUD from that corner.
+- `alpha <0-200>` sets the HUD transparency, from `0` (opaque) to `200` (most transparent). `duration <-1..600>` shows the HUD only for that many ticks after your health changes; `-1` keeps it visible.
+- `flash` makes the player model HUD flash briefly when your health changes. `indicators` toggles the status lines under the player model.
+- `armortooltip` controls the per-part armor lines on armor tooltips: `replace` swaps vanilla's armor lines, `append` adds them below, and `none` leaves the tooltip alone.
+- `eastereggs` toggles easter eggs. `reset` restores every HUD setting above.
+- `/firstaid sounds on|off` toggles First Aid's sounds, such as the heartbeat and tinnitus.
+
+The same settings are in `config/firstaid/firstaid-client.json` on Fabric and `config/firstaid-client.toml` on Forge and NeoForge. Edits to the file apply while the game is running.
 
 #### Adrenaline
 
@@ -439,6 +477,8 @@ Maintained module roots:
 - `neoforge26.2`
 - `fabric26.3`
 - `neoforge26.3`
+- `fabric26.4`
+- `neoforge26.4`
 
 ---
 

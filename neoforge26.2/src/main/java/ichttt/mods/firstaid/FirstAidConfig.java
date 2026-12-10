@@ -215,20 +215,28 @@ public class FirstAidConfig {
         }
     }
 
-    /** Runs at the end of every server tick, on the server thread. */
-    public static void tickServerConfig() {
+    /**
+     * Runs at the end of every server tick, on the server thread. Returns true after the file was reloaded,
+     * once the settings mirrored on {@link FirstAid} match the reloaded values again.
+     */
+    public static boolean tickServerConfig() {
         int reloads = serverConfigReloads.get();
         boolean reloaded = reloads != handledServerConfigReloads;
         handledServerConfigReloads = reloads;
         if (commandValues.isEmpty()) {
-            return;
+            if (reloaded) {
+                applyCommandSettings();
+            }
+            return reloaded;
         }
         if (reloaded) {
             restoreCommandValues();
+            applyCommandSettings();
         } else if (System.nanoTime() - lastServerConfigSave > COMMAND_VALUE_LIFETIME_NANOS) {
             // Every reload of First Aid's last save has long finished.
             forgetCommandValues();
         }
+        return reloaded;
     }
 
     public static void forgetCommandValues() {
@@ -891,8 +899,10 @@ public class FirstAidConfig {
         public Client(ModConfigSpec.Builder builder) {
             builder.comment("Client only configuration settings").push("Overlay");
             vanillaHealthBarMode = builder
-                    .comment("Legacy setting retained for existing configs.",
-                            "All values hide normal health hearts and display only absorption hearts.")
+                    .comment("How to show the vanilla hearts bar. Also available in game: /firstaid hud healthbar",
+                            "NORMAL shows the vanilla hearts, calculated as set by vanillaHealthCalculation (server config)",
+                            "HIGHLIGHT_CRITICAL_PATH shows the vanilla hearts and draws the health of the most damaged critical part (head or body by default) with hardcore-styled hearts",
+                            "HIDE hides the hearts and only shows absorption hearts")
                     .translation("firstaid.config.vanillahealthbarmode")
                     .defineEnum("vanillaHealthBarMode", VanillaHealthbarMode.HIDE);
 

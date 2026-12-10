@@ -25,7 +25,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 WORLD = "KnockdownQA"
 SERVER_WORLD = "KnockdownQA-server"
 RCON_PORT, RCON_PASSWORD, SERVER_PORT = 25585, "firstaid-knockdown", 25595
@@ -136,7 +137,7 @@ class Module:
         return run_dir / "config/firstaid-server.toml"
 
     def gradle(self, task, log_name, args=None):
-        command = ["cmd", "/c", "gradlew.bat", task, "--console=plain"]
+        command = ["cmd", "/c", r".\gradlew.bat", task, "--console=plain"]
         if args:
             command.append("--args=" + args)
         log = (self.build / log_name).open("w", encoding="utf-8")
@@ -155,6 +156,14 @@ class Module:
         # NeoForge and Forge replace them, so their probe opens the world itself (their dev name is always "Dev").
         args = quick_play + " --username " + WORLD if self.fabric else None
         join = "" if self.fabric else ("sp:" + WORLD if "Singleplayer" in quick_play else "mp:localhost:" + str(SERVER_PORT))
+        # a first launch opens the accessibility onboarding screen, which holds back quick play and the title screen
+        options = self.client_dir / "options.txt"
+        self.client_dir.mkdir(parents=True, exist_ok=True)
+        text = options.read_text(encoding="utf-8") if options.exists() else ""
+        if "onboardAccessibility:false" not in text:
+            text = re.sub(r"(?m)^(onboardAccessibility|tutorialStep|skipMultiplayerWarning|joinedFirstServer):.*\n?", "", text)
+            options.write_text(text + "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\njoinedFirstServer:true\n",
+                               encoding="utf-8")
         before = set(java_pids(self.name, CLIENT))
         process, log = self.gradle("runClient", f"knockdown-{phase}-client.log", args)
         try:
@@ -205,6 +214,7 @@ class Module:
         return output
 
     def dedicated(self):
+        self.server_dir.mkdir(parents=True, exist_ok=True)  # a module that never ran has no run folder yet
         properties = self.server_dir / "server.properties"
         eula = self.server_dir / "eula.txt"
         self.backup(properties)

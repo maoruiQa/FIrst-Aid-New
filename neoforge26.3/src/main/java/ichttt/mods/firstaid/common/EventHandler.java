@@ -40,6 +40,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundSource;
@@ -579,7 +580,24 @@ public class EventHandler {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        FirstAidConfig.tickServerConfig();
+        if (FirstAidConfig.tickServerConfig()) {
+            onServerConfigReloaded(event.getServer());
+        }
+    }
+
+    /** Applies firstaid-server.toml reloads (including edits made while the server runs) like the matching commands do. */
+    private static void onServerConfigReloaded(MinecraftServer server) {
+        FirstAidCommand.refreshNaturalRegenState(server.createCommandSourceStack());
+        KnockdownNotices.broadcastIfChanged(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            FirstAid.NETWORKING.sendCommandSettingsSync(player, MessageSyncCommandSettings.current());
+            if (CommonUtils.getDamageModel(player) instanceof PlayerDamageModel model) {
+                model.refreshMaxHealth(player);
+                model.refreshRescueWakeUpState(player);
+                model.refreshPainState(player);
+                CommonUtils.syncDamageModel(player);
+            }
+        }
     }
 
     @SubscribeEvent

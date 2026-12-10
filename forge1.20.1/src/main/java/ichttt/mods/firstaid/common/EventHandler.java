@@ -39,6 +39,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -547,8 +548,23 @@ public class EventHandler {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) {
-            FirstAidConfig.tickServerConfig();
+        if (event.phase == TickEvent.Phase.END && FirstAidConfig.tickServerConfig()) {
+            onServerConfigReloaded(event.getServer());
+        }
+    }
+
+    /** Applies edits of firstaid-server.toml made while the server runs, like the matching commands do. */
+    private static void onServerConfigReloaded(MinecraftServer server) {
+        FirstAidCommand.refreshNaturalRegenState(server.createCommandSourceStack());
+        FirstAidCommand.syncCommandSettings(server.createCommandSourceStack());
+        KnockdownNotices.broadcastIfChanged(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (CommonUtils.getDamageModel(player) instanceof PlayerDamageModel model) {
+                model.refreshMaxHealth(player);
+                model.refreshRescueWakeUpState(player);
+                model.refreshPainState(player);
+                CommonUtils.syncDamageModel(player);
+            }
         }
     }
 

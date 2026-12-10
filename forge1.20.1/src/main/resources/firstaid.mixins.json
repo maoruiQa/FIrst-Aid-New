@@ -5,6 +5,7 @@
   "refmap": "firstaid.refmap.json",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "ServerPlayerDeathMixin",
     "FoodDataMixin",
     "RegenerationMobEffectMixin",
     "ThrownEnderpearlMixin",
@@ -14,6 +15,7 @@
     "ProjectileMixin"
   ],
   "client": [
+    "client.HudHeartsMixin",
     "client.GameRendererMixin",
     "client.GameRendererPostAccessor",
     "client.PostChainAccessor",

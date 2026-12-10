@@ -446,9 +446,25 @@ public class AdrenalineRuntimeProbe {
     private static int countTagged(String prefix) throws Exception {
         return onServer(() -> {
             int count = 0;
+            Object commands = call(server, "getCommands");
+            if (Arrays.stream(commands.getClass().getMethods()).noneMatch(method -> method.getName().equals("getDispatcher"))) {
+                // 26.4 parses commands through ParseBox and no longer exposes the dispatcher: scan the tags instead
+                for (Object level : (Iterable<?>) call(server, "getAllLevels")) {
+                    for (Object entity : (Iterable<?>) call(level, "getAllEntities")) {
+                        if (!(Boolean) call(entity, "isAlive")) continue; // @e only selects living entities
+                        for (Object tag : (Set<?>) call(entity, "entityTags")) {
+                            if (tag.toString().startsWith(prefix) && tag.toString().substring(prefix.length()).matches("\\d+")
+                                    && Integer.parseInt(tag.toString().substring(prefix.length())) < FAR_POOL) {
+                                count++;
+                            }
+                        }
+                    }
+                }
+                return count;
+            }
             for (int i = 0; i < FAR_POOL; i++) {
                 Object source = call(server, "createCommandSourceStack");
-                Object dispatcher = call(call(server, "getCommands"), "getDispatcher");
+                Object dispatcher = call(commands, "getDispatcher");
                 Object parsed = call(dispatcher, "parse", "execute if entity @e[tag=" + prefix + i + "]", source);
                 try {
                     count += (int) call(dispatcher, "execute", parsed);

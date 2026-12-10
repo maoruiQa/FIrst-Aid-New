@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class FirstAidConfig {
@@ -73,6 +74,21 @@ public class FirstAidConfig {
     private static byte[] lastSavedServerConfig;
     private static long lastServerConfigSave;
 
+    /*
+     * Forge 1.20.1 watches config files with NightConfig 3.6, which skips a change once the JDK has merged its modify
+     * events into one (WatchEvent.count() > 1). Windows usually reports a save as two such events, so an edit made
+     * outside the game was sometimes never reloaded. Its watcher also reloads on the first event, often while the file
+     * is still being written; the half-read file then fails the spec and is "corrected" to defaults over the edit.
+     * First Aid therefore compares the files' contents once a second (sooner after a watcher event) and reloads a change
+     * only once the file reads the same a few ticks later, on the client or server thread.
+     */
+    private static final int CONFIG_CHECK_TICKS = 20;
+    private static final int CONFIG_SETTLE_TICKS = 5;
+    private static final SettledFile clientFile = new SettledFile();
+    private static final SettledFile serverFile = new SettledFile();
+    private static volatile ModConfig clientConfig;
+    private static volatile ModConfig serverConfig;
+
     static {
         final Pair<FirstAidConfig.Server, ForgeConfigSpec> specPair = new ForgeConfigSpec.Builder().configure(FirstAidConfig.Server::new);
         serverSpec = specPair.getRight();
@@ -93,6 +109,41 @@ public class FirstAidConfig {
 
     public static void saveClient() {
         clientSpec.save();
+        ModConfig config = clientConfig;
+        if (config != null) {
+            clientFile.known = readConfig(configPath(config));
+        }
+    }
+
+    /** Client thread, every client tick: reloads firstaid-client.toml after it changed on disk. Returns true after a reload. */
+    public static boolean tickClientConfig() {
+        ModConfig config = clientConfig;
+        if (config == null) {
+            return false;
+        }
+        CommentedFileConfig data = (CommentedFileConfig) config.getConfigData();
+        byte[] settled = clientFile.tick(data.getNioPath());
+        if (settled == null) {
+            return false;
+        }
+        clientFile.known = settled;
+        try {
+            data.load();
+        } catch (ParsingException error) {
+            // Probably saved halfway by an editor; keep the current values until the next valid save.
+            FirstAid.LOGGER.warn("Ignoring edited {} until it parses again: {}", data.getNioPath().getFileName(), error.getMessage());
+            return false;
+        }
+        if (!clientSpec.isCorrect(data)) {
+            FirstAid.LOGGER.warn("Configuration file {} is not correct. Correcting", data.getNioPath());
+            ConfigFileTypeHandler.backUpConfig(data);
+            clientSpec.correct(data);
+            data.save();
+            clientFile.known = readConfig(data.getNioPath());
+        }
+        clientSpec.afterReload();
+        FirstAid.LOGGER.info("Reloaded {} after it was edited", data.getNioPath().getFileName());
+        return true;
     }
 
     public static ForgeConfigSpec.IntValue getPartMaxHealth(EnumPlayerPart part) {
@@ -174,8 +225,23 @@ public class FirstAidConfig {
     }
 
     public static void onConfigLoading(ModConfigEvent.Loading event) {
-        if (trackServerConfig(event.getConfig()) && serverConfigPath != null) {
-            watchServerConfig(event.getConfig());
+        ModConfig config = event.getConfig();
+        if (config.getSpec() == clientSpec && config.getConfigData() instanceof CommentedFileConfig) {
+            watchClientConfig(config);
+        } else if (trackServerConfig(config) && serverConfigPath != null) {
+            watchServerConfig(config);
+        }
+    }
+
+    /** Replaces the handler Forge registered for firstaid-client.toml: the watcher only flags the change for tickClientConfig. */
+    private static void watchClientConfig(ModConfig config) {
+        Path path = configPath(config);
+        clientConfig = config;
+        clientFile.known = readConfig(path);
+        try {
+            FileWatcher.defaultInstance().setWatch(path, () -> clientFile.changed.set(true));
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not watch " + path, error);
         }
     }
 
@@ -185,6 +251,8 @@ public class FirstAidConfig {
      * last save is skipped. Otherwise it reloads like Forge's ConfigFileTypeHandler.ConfigWatcher.
      */
     private static void watchServerConfig(ModConfig config) {
+        serverConfig = config;
+        serverFile.known = readServerConfig();
         ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         try {
             FileWatcher.defaultInstance().setWatch(serverConfigPath, () -> {
@@ -193,7 +261,8 @@ public class FirstAidConfig {
                 if (server == null) {
                     reloadServerConfig(config);
                 } else {
-                    server.execute(() -> reloadServerConfig(config));
+                    // tickServerConfig reloads it on the server thread once the file has settled
+                    serverFile.changed.set(true);
                 }
             });
         } catch (IOException error) {
@@ -206,6 +275,7 @@ public class FirstAidConfig {
             return;
         }
         byte[] onDisk = readServerConfig();
+        serverFile.known = onDisk;
         if (onDisk != null && Arrays.equals(onDisk, lastSavedServerConfig)) {
             return;
         }
@@ -221,25 +291,38 @@ public class FirstAidConfig {
             ConfigFileTypeHandler.backUpConfig(data);
             serverSpec.correct(data);
             data.save();
+            serverFile.known = readServerConfig();
         }
         serverSpec.afterReload();
         serverConfigReloads.incrementAndGet();
     }
 
-    /** Runs at the end of every server tick, on the server thread. */
-    public static void tickServerConfig() {
+    /**
+     * Runs at the end of every server tick, on the server thread. Returns true after the file was reloaded,
+     * once the settings mirrored on {@link FirstAid} match the reloaded values again.
+     */
+    public static boolean tickServerConfig() {
+        ModConfig config = serverConfig;
+        if (config != null && serverFile.tick(serverConfigPath) != null) {
+            reloadServerConfig(config);
+        }
         int reloads = serverConfigReloads.get();
         boolean reloaded = reloads != handledServerConfigReloads;
         handledServerConfigReloads = reloads;
         if (commandValues.isEmpty()) {
-            return;
+            if (reloaded) {
+                applyCommandSettings();
+            }
+            return reloaded;
         }
         if (reloaded) {
             restoreCommandValues();
+            applyCommandSettings();
         } else if (System.nanoTime() - lastServerConfigSave > COMMAND_VALUE_LIFETIME_NANOS) {
             // Every reload of First Aid's last save has long finished.
             forgetCommandValues();
         }
+        return reloaded;
     }
 
     public static void forgetCommandValues() {
@@ -279,6 +362,7 @@ public class FirstAidConfig {
             }
         }
         lastSavedServerConfig = readServerConfig();
+        serverFile.known = lastSavedServerConfig;
         lastServerConfigSave = System.nanoTime();
     }
 
@@ -311,15 +395,56 @@ public class FirstAidConfig {
     }
 
     private static byte[] readServerConfig() {
-        Path path = serverConfigPath;
+        return readConfig(serverConfigPath);
+    }
+
+    private static Path configPath(ModConfig config) {
+        return ((CommentedFileConfig) config.getConfigData()).getNioPath();
+    }
+
+    private static byte[] readConfig(Path path) {
         if (path == null) {
             return null;
         }
         try {
             return Files.readAllBytes(path);
         } catch (IOException error) {
-            FirstAid.LOGGER.warn("Could not read {} to verify First Aid's saved settings: {}", path, error.toString());
+            // An editor may hold the file while it saves; the next check reads it again.
+            FirstAid.LOGGER.debug("Could not read {}: {}", path, error.toString());
             return null;
+        }
+    }
+
+    /** Tells when a watched config file is ready to reload: its contents changed and then read the same a few ticks later. */
+    private static final class SettledFile {
+        final AtomicBoolean changed = new AtomicBoolean();
+        /** The contents last loaded or saved by First Aid. */
+        volatile byte[] known;
+        private byte[] pending;
+        private int ticks;
+
+        /** Called every tick by the thread that reloads the file; returns the settled new contents, or null. */
+        byte[] tick(Path path) {
+            if (changed.getAndSet(false)) {
+                ticks = Math.max(ticks, CONFIG_CHECK_TICKS - CONFIG_SETTLE_TICKS);
+            }
+            if (++ticks < CONFIG_CHECK_TICKS) {
+                return null;
+            }
+            ticks = 0;
+            byte[] onDisk = readConfig(path);
+            if (onDisk == null || Arrays.equals(onDisk, known)) {
+                pending = null;
+                return null;
+            }
+            if (!Arrays.equals(onDisk, pending)) {
+                // Just changed, or still being written: look again shortly and load it if it still reads the same.
+                pending = onDisk;
+                ticks = CONFIG_CHECK_TICKS - CONFIG_SETTLE_TICKS;
+                return null;
+            }
+            pending = null;
+            return onDisk;
         }
     }
 
@@ -874,8 +999,10 @@ public class FirstAidConfig {
         public Client(ForgeConfigSpec.Builder builder) {
             builder.comment("Client only configuration settings").push("Overlay");
             vanillaHealthBarMode = builder
-                    .comment("Legacy setting retained for existing configs.",
-                            "All values hide normal health hearts and display only absorption hearts.")
+                    .comment("How to show the vanilla hearts bar. Also available in game: /firstaid hud healthbar",
+                            "NORMAL shows the vanilla hearts, calculated as set by vanillaHealthCalculation (server config)",
+                            "HIGHLIGHT_CRITICAL_PATH shows the vanilla hearts and draws the health of the most damaged critical part (head or body by default) with hardcore-styled hearts",
+                            "HIDE hides the hearts and only shows absorption hearts")
                     .translation("firstaid.config.vanillahealthbarmode")
                     .defineEnum("vanillaHealthBarMode", VanillaHealthbarMode.HIDE);
 

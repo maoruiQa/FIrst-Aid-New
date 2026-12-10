@@ -46,11 +46,29 @@ public final class TinnitusCommands {
                                             FirstAidConfig.CLIENT.tinnitusDurationPercent.set(IntegerArgumentType.getInteger(context, "percent"));
                                             FirstAidConfig.saveClient();
                                             return show(context.getSource());
-                                        })))).build();
+                                        }))))
+                .then(ClientSettingsCommands.hud(FabricClientCommandSource::sendFeedback))
+                .then(ClientSettingsCommands.sounds(FabricClientCommandSource::sendFeedback)).build();
         dispatcher.getRoot().addChild(new TinnitusRoot(root));
     }
 
-    /** Fabric's client dispatcher must yield to the server for the other /firstaid branches. */
+    private static boolean isClientBranch(String remaining) {
+        if (!Character.isWhitespace(remaining.charAt(0))) {
+            return false;
+        }
+        String branch = remaining.strip().split("\\s+", 2)[0];
+        if (branch.equals("tinnitus")) {
+            return true;
+        }
+        for (String clientBranch : ClientSettingsCommands.BRANCHES) {
+            if (branch.equals(clientBranch)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Fabric's client dispatcher must yield to the server for the server-side /firstaid branches. */
     private static final class TinnitusRoot extends LiteralCommandNode<FabricClientCommandSource> {
         private TinnitusRoot(CommandNode<FabricClientCommandSource> source) {
             super(source.getName(), source.getCommand(), source.getRequirement(), source.getRedirect(),
@@ -64,7 +82,7 @@ public final class TinnitusCommands {
             int start = reader.getCursor();
             super.parse(reader, context);
             String remaining = reader.getRemaining();
-            if (!remaining.isEmpty() && !remaining.startsWith(" tinnitus") && !remaining.startsWith("\ttinnitus")) {
+            if (!remaining.isEmpty() && !isClientBranch(remaining)) {
                 reader.setCursor(start);
                 throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().createWithContext(reader);
             }

@@ -41,7 +41,13 @@ public final class TinnitusCommands {
                                             FirstAidConfig.CLIENT.tinnitusDurationPercent.set(IntegerArgumentType.getInteger(context, "percent"));
                                             FirstAidConfig.saveClient();
                                             return show(context.getSource());
-                                        })))));
+                                        }))))
+                .then(ClientSettingsCommands.hud(TinnitusCommands::feedback))
+                .then(ClientSettingsCommands.sounds(TinnitusCommands::feedback)));
+    }
+
+    private static void feedback(CommandSourceStack source, Component message) {
+        source.sendSuccess(() -> message, false);
     }
 
     private static int enabled(CommandSourceStack source, boolean enabled) {

@@ -13,7 +13,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 lifetime_only = "--lifetime" in sys.argv[1:]
 selected = [arg for arg in sys.argv[1:] if arg != "--lifetime"] or MODULES
 if any(module not in MODULES for module in selected):
@@ -47,7 +48,7 @@ for module in selected:
     result = build / ("tinnitus-lifetime-result.txt" if lifetime_only else "tinnitus-runtime-result.txt")
     result.unlink(missing_ok=True)
     with (build / "tinnitus-runtime-client.log").open("w", encoding="utf-8") as log:
-        process = subprocess.Popen(["cmd", "/c", "gradlew.bat", "runClient", "--console=plain"],
+        process = subprocess.Popen(["cmd", "/c", r".\gradlew.bat", "runClient", "--console=plain"],
                                    cwd=ROOT / module, stdout=log, stderr=subprocess.STDOUT,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
         deadline = time.monotonic() + 120

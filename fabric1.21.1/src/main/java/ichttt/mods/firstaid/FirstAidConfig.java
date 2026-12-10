@@ -25,6 +25,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonParseException;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.ResourceLocation;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -56,6 +58,64 @@ public final class FirstAidConfig {
     public static final Client CLIENT = new Client();
 
     private FirstAidConfig() {
+    }
+
+    /** Last contents seen per config file, so edits made outside the game can be reloaded. */
+    private static final Map<String, String> KNOWN_FILE_CONTENTS = new ConcurrentHashMap<>();
+
+    /** Reloads firstaid-client.json if it was changed outside the game. Client thread only. */
+    public static boolean reloadClientIfChanged() {
+        return reloadIfChanged(CLIENT, "firstaid-client.json");
+    }
+
+    /** Reloads firstaid-server.json and firstaid-general.json if they were changed outside the game. Server thread only. */
+    public static boolean reloadServerIfChanged() {
+        boolean server = reloadIfChanged(SERVER, "firstaid-server.json");
+        boolean general = reloadIfChanged(GENERAL, "firstaid-general.json");
+        if (server) {
+            migrateLegacyBandageApplyTime();
+            applyCommandSettings();
+        }
+        return server || general;
+    }
+
+    private static boolean reloadIfChanged(FirstAidConfig.ConfigSection section, String fileName) {
+        Path file = CONFIG_DIR.resolve(fileName);
+        if (!Files.exists(file)) {
+            return false;
+        }
+        String text;
+        try {
+            text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8); // malformed bytes become U+FFFD instead of failing every check
+        } catch (IOException e) {
+            FirstAid.LOGGER.warn("Failed checking config {}: {}", file, e.getMessage());
+            return false;
+        }
+        // Compare contents, not modification times: two writes within one timestamp tick (about 15 ms on NTFS,
+        // 2 s on FAT drives) share a time, so an edit right after a save would be missed.
+        String known = KNOWN_FILE_CONTENTS.put(fileName, text);
+        if (known == null || known.equals(text)) {
+            return false;
+        }
+        JsonObject data;
+        try {
+            JsonElement element = JsonParser.parseString(text);
+            if (element == null || !element.isJsonObject()) {
+                throw new JsonParseException("not a JSON object");
+            }
+            data = element.getAsJsonObject();
+        } catch (JsonParseException e) {
+            // Probably saved halfway by an editor; keep the current values until the next valid save.
+            FirstAid.LOGGER.warn("Ignoring edited config {} until it is valid JSON again: {}", file, e.getMessage());
+            return false;
+        }
+        JsonObject before = section.write();
+        section.read(data);
+        boolean changed = !before.equals(section.write());
+        if (changed) {
+            FirstAid.LOGGER.info("Reloaded {} after it was edited", fileName);
+        }
+        return changed;
     }
 
     public static void loadServer() {
@@ -228,7 +288,9 @@ public final class FirstAidConfig {
     private static boolean writeJson(Path file, JsonObject data) {
         try {
             Files.createDirectories(CONFIG_DIR);
-            Files.writeString(file, GSON.toJson(data), StandardCharsets.UTF_8);
+            String text = GSON.toJson(data);
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+            KNOWN_FILE_CONTENTS.put(file.getFileName().toString(), text);
             return true;
         } catch (IOException e) {
             FirstAid.LOGGER.warn("Failed writing config {}: {}", file, e.getMessage());
@@ -587,6 +649,10 @@ public final class FirstAidConfig {
             this.serializer = serializer;
             this.validator = validator;
             this.value = defaultValue;
+        }
+
+        public T getDefault() {
+            return this.defaultValue;
         }
 
         public T get() {

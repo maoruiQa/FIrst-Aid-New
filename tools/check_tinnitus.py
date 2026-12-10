@@ -7,7 +7,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 
 # The join prompt is the user-facing entry point for the personal command.
 for module in MODULES:
@@ -240,7 +241,8 @@ for index, module in enumerate(MODULES):
     model = (model_dir / "common/damagesystem/PlayerDamageModel.java").read_text(encoding="utf-8")
     for signature in ("public float getAdrenalinePainRelief()", "public float getPainVisualStrength(boolean painSuppressed)",
                       "public float getPainFovStrength(boolean painSuppressed)"):
-        assert re.sub(r"\s+", "", method(model, signature)) == re.sub(r"\s+", "", method(pain_model, signature)), module
+        # 26.4 replaced Mth.clamp with the JDK Math.clamp
+        assert re.sub(r"\s+", "", method(model, signature)).replace("Math.clamp", "Mth.clamp") == re.sub(r"\s+", "", method(pain_model, signature)), module
     model_methods = "\n".join(method(model, signature) for signature in (
         "public void registerDamageFeedback(", "public void registerTinnitusCue(", "private void tickDotTinnitusState(",
         "public void applyAdrenalineInjection(", "private void forceMaxSuppression(Player player)",

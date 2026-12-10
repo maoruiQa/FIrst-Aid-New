@@ -11,7 +11,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 LANG_KEYS = (
     "firstaid.knockdown.mode.always", "firstaid.knockdown.mode.chance", "firstaid.knockdown.mode.never",
     "firstaid.command.knockdown.query", "firstaid.command.knockdown.samples", "firstaid.command.knockdown.mode.set",
@@ -82,6 +83,8 @@ static class Component {
     String getString(){return key;}
 }
 static class Permissions { static int COMMANDS_GAMEMASTER=2; }
+static class CommandPermissionLevels { static int LEVEL_GAMEMASTERS=2; }
+static class DoubleArgument { static com.mojang.brigadier.arguments.DoubleArgumentType doubleArg(double min,double max){return com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(min,max);} }
 static class CommandSourceStack {
     int permission; List<Component> messages=new ArrayList<>(); CommandSourceStack(int p){permission=p;}
     boolean hasPermission(int p){return permission>=p;} CommandSourceStack permissions(){return this;}
@@ -92,6 +95,7 @@ static class CommandSourceStack {
 static class Commands {
     static LiteralArgumentBuilder<CommandSourceStack> literal(String name){return LiteralArgumentBuilder.literal(name);}
     static <T> RequiredArgumentBuilder<CommandSourceStack,T> argument(String name,ArgumentType<T> type){return RequiredArgumentBuilder.argument(name,type);}
+    static java.util.function.Predicate<CommandSourceStack> hasPermission(int level){return source->source.hasPermission(level);}
 }
 enum LevelResource { ROOT }
 static class MinecraftServer {

@@ -17,6 +17,7 @@
     "PlayerPoseMixin",
     "RecipeManagerMixin",
     "PlayerEntityMixin",
+    "ServerPlayerDeathMixin",
     "ProjectileMixin",
     "MilkBucketItemMixin"
   ],

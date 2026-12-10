@@ -22,6 +22,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import ichttt.mods.firstaid.FirstAid;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import ichttt.mods.firstaid.FirstAidConfig;
+import ichttt.mods.firstaid.client.util.ArmorTooltipHelper;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPartHealer;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
@@ -266,6 +267,10 @@ public class ClientEventHandler {
         if (!PLAYER_HEALTH_LAYER.equals(event.getName())) {
             return;
         }
+        if (FirstAidConfig.CLIENT.vanillaHealthBarMode.get() != FirstAidConfig.Client.VanillaHealthbarMode.HIDE) {
+            // Vanilla hearts; HudHeartsMixin highlights the critical path when asked to.
+            return;
+        }
         event.setCanceled(true);
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode == null || !mc.gameMode.canHurtPlayer() || mc.gui.hud.isHidden() || mc.player == null) {
@@ -277,6 +282,7 @@ public class ClientEventHandler {
     @SubscribeEvent
     public static void tooltipItems(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        ArmorTooltipHelper.apply(stack, event.getToolTip());
         if (stack.getItem() instanceof ItemHealing itemHealing && event.getEntity() != null) {
             AbstractPartHealer healer = itemHealing.createNewHealer(stack);
             if (healer != null) {
@@ -348,7 +354,9 @@ public class ClientEventHandler {
                 .append(Component.literal(" to open the health UI ").withStyle(ChatFormatting.AQUA))
                 .append(Component.literal("and inspect or treat body parts.").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
-                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE));
+                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
+                .append(Component.translatable("firstaid.login.hud").withStyle(ChatFormatting.GREEN));
         mc.player.sendSystemMessage(message);
     }
 

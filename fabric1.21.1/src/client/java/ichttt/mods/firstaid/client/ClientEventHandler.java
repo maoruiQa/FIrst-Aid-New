@@ -1,6 +1,7 @@
 package ichttt.mods.firstaid.client;
 
 import ichttt.mods.firstaid.FirstAid;
+import ichttt.mods.firstaid.FirstAidConfig;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPartHealer;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
@@ -8,6 +9,7 @@ import ichttt.mods.firstaid.api.healing.ItemHealing;
 import ichttt.mods.firstaid.api.medicine.ItemMedicine;
 import ichttt.mods.firstaid.client.gui.GuiHealthScreen;
 import ichttt.mods.firstaid.client.network.FirstAidClientNetworking;
+import ichttt.mods.firstaid.client.util.ArmorTooltipHelper;
 import ichttt.mods.firstaid.client.util.EventCalendar;
 import ichttt.mods.firstaid.client.util.PlayerModelRenderer;
 import ichttt.mods.firstaid.common.RegistryObjects;
@@ -63,6 +65,7 @@ public final class ClientEventHandler {
    private static boolean requireUseReleaseBeforeHealingSelection;
    private static boolean wasCriticalRescuable;
    private static boolean wasLocalPlayerAlive = true;
+   private static int configCheckTicks;
 
    private ClientEventHandler() {
    }
@@ -86,6 +89,12 @@ public final class ClientEventHandler {
    }
 
    private static void clientTick(Minecraft mc) {
+      if (++configCheckTicks >= 20) {
+         configCheckTicks = 0;
+         if (FirstAidConfig.reloadClientIfChanged() && (!FirstAidConfig.CLIENT.tinnitusEnabled.get() || !FirstAidConfig.CLIENT.enableSounds.get())) {
+            TinnitusSoundController.clear();
+         }
+      }
       TinnitusSoundController.tick(mc);
       KnockdownNoticeClient.tick(mc);
       if (mc.level == null || mc.player == null || mc.player.connection == null) {
@@ -200,6 +209,7 @@ public final class ClientEventHandler {
    }
 
    private static void tooltipItems(ItemStack stack, TooltipContext context, TooltipFlag flag, List<Component> lines) {
+      ArmorTooltipHelper.apply(stack, lines);
       if (stack.getItem() instanceof ItemHealing itemHealing) {
          AbstractPartHealer healer = itemHealing.createNewHealer(stack);
          if (healer != null) {
@@ -266,7 +276,9 @@ public final class ClientEventHandler {
             .append(Component.literal(" to open the health UI ").withStyle(ChatFormatting.AQUA))
             .append(Component.literal("and inspect or treat body parts.").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
-                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE));
+                .append(Component.translatable("firstaid.login.tinnitus").withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(" ").withStyle(ChatFormatting.WHITE))
+                .append(Component.translatable("firstaid.login.hud").withStyle(ChatFormatting.GREEN));
          mc.player.displayClientMessage(message, false);
       }
    }

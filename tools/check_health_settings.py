@@ -7,7 +7,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 
 
 def method(source, signature):
@@ -29,6 +30,9 @@ enum EnumPlayerPart {
 }
 static class Component { String key; static Component translatable(String key,Object... args){var c=new Component();c.key=key;return c;} }
 static class Permissions { static int COMMANDS_GAMEMASTER=2; }
+static class CommandPermissionLevels { static int LEVEL_GAMEMASTERS=2; }
+static class IntegerArgument { static com.mojang.brigadier.arguments.IntegerArgumentType integer(int min,int max){return com.mojang.brigadier.arguments.IntegerArgumentType.integer(min,max);} }
+static class DoubleArgument { static com.mojang.brigadier.arguments.DoubleArgumentType doubleArg(double min,double max){return com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(min,max);} }
 static class CommandSourceStack {
     int permission, feedback; String failure; CommandSourceStack(int p){permission=p;}
     boolean hasPermission(int p){return permission>=p;} CommandSourceStack permissions(){return this;}
@@ -38,6 +42,7 @@ static class CommandSourceStack {
 static class Commands {
     static LiteralArgumentBuilder<CommandSourceStack> literal(String name){return LiteralArgumentBuilder.literal(name);}
     static <T> RequiredArgumentBuilder<CommandSourceStack,T> argument(String name,ArgumentType<T> type){return RequiredArgumentBuilder.argument(name,type);}
+    static java.util.function.Predicate<CommandSourceStack> hasPermission(int level){return source->source.hasPermission(level);}
 }
 static class Server {
     List<Player> players=new ArrayList<>(); Server getPlayerList(){return this;} List<Player> getPlayers(){return players;}

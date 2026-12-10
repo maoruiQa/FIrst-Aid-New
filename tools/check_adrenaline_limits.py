@@ -12,7 +12,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ("forge1.20.1", "fabric1.21.1", "neoforge1.21.1", "fabric26.2",
-           "neoforge26.2", "fabric26.3", "neoforge26.3")
+           "neoforge26.2", "fabric26.3", "neoforge26.3",
+           "fabric26.4", "neoforge26.4")
 
 NEW_KEYS = {
     "adrenalineMaxLevel": ("5", "0", "5"),
@@ -58,7 +59,9 @@ def check_sources(module):
     for literal, argument in COMMANDS.items():
         position = branch.find('Commands.literal("' + literal + '")')
         assert position >= 0, (module, "missing command", literal)
-        assert argument in branch[position:position + 200], (module, "command range", literal)
+        # 26.4 wraps the Brigadier types (IntegerArgument.integer instead of IntegerArgumentType.integer)
+        window = branch[position:position + 200]
+        assert argument in window or argument.replace("ArgumentType.", "Argument.") in window, (module, "command range", literal)
     for setter, key in (("setAdrenalineMaxLevel(", "adrenalineMaxLevel"), ("setAdrenalineAttackGain(", "adrenalineAttackGainMultiplier"),
                         ("setAdrenalineAttackCooldown(", "adrenalineAttackCooldownTicks"), ("setAdrenalineAttackHold(", "adrenalineAttackHoldTicks")):
         body = method(commands, "private static int " + setter)
