@@ -1,0 +1,11 @@
+{
+  "type": "firstaid:constant",
+  "debuffSlot": "body",
+  "potionName": "weakness",
+  "amplifierBoundaries": [
+    {
+      "healthFractionThreshold": 0.3,
+      "effectAmplifier": 1
+    }
+  ]
+}

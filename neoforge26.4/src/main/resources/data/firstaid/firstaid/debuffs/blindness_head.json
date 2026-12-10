@@ -1,0 +1,17 @@
+{
+  "type": "firstaid:on_hit",
+  "debuffSlot": "head",
+  "potionName": "blindness",
+  "timeBoundaries": [
+    {
+      "damageTakenThreshold": 6,
+      "effectDuration": 30,
+      "healthFractionThreshold": 0.1
+    },
+    {
+      "damageTakenThreshold": 4,
+      "effectDuration": 20,
+      "healthFractionThreshold": 0.2
+    }
+  ]
+}

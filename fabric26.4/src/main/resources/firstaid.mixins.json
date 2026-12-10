@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ichttt.mods.firstaid.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FoodDataMixin",
+    "RegenerationMobEffectMixin",
+    "RecipeMapMixin",
+    "ShapedRecipeResultMixin",
+    "ShapelessRecipeResultMixin",
+    "LivingEntityHealthMixin",
+    "PoisonMobEffectMixin",
+    "LivingEntityHealMixin",
+    "MobTargetMixin",
+    "PlayerDimensionsMixin",
+    "PlayerPoseMixin",
+    "PlayerEntityMixin",
+    "ServerPlayerDeathMixin",
+    "ProjectileMixin",
+    "MilkBucketItemMixin"
+  ],
+  "client": [
+    "client.PostPassMixin",
+    "client.CameraMixin",
+    "client.GameRendererMixin",
+    "client.GameRendererAccessor",
+    "client.MinecraftMixin",
+    "client.GuiMixin",
+    "client.AvatarRendererMixin",
+    "client.LivingEntityRendererMixin",
+    "client.LivingEntityRendererStateMixin",
+    "client.MouseHandlerMixin",
+    "client.PlayerModelMixin",
+    "client.SoundManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
