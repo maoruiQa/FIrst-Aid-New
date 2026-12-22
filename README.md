@@ -6,35 +6,31 @@ Original project: [First Aid on CurseForge](https://www.curseforge.com/minecraft
 
 ---
 
-## 1.3.7
+## 1.3.8
 
-**1.3.7** adds Minecraft 26.4, fixes doubled death messages, and puts every HUD setting behind a command, including the vanilla heart bar. It applies across all nine maintained builds.
+**1.3.8** is a bug-fix release: looping sounds muffled by suppression now stop when they should. It applies across all nine maintained builds.
 
 ### What's new
 
-- **Minecraft 26.4:** new Fabric and NeoForge builds with the full feature set.
-- **One death message per death:** a lethal hit no longer shows the vanilla message followed by a second "died" message.
-- **Heart bar and HUD commands:** `/firstaid hud` lists your HUD settings and changes them without OP: `healthbar normal`, `highlight_critical_path` or `hide`, overlay style, position, offset, transparency, visibility, flashing, armor tooltip and more. `/firstaid sounds on|off` toggles First Aid sounds. Changes save to the client config and show on the next frame.
-- **Config files apply while playing:** edits to the First Aid client and server config files now take effect without restarting, on every loader.
-- **Armor tooltip setting fixed:** `armorTooltipMode` (`replace`, `append`, `none`) now changes armor tooltips as described.
+- **No more stuck sounds:** medicine use sounds, minecarts and other looping sounds that started while suppression was muffling audio no longer play forever.
 
-### Supported builds (1.3.7)
+### Supported builds (1.3.8)
 
 | Artifact | Loader | Minecraft |
 |----------|--------|-----------|
-| `firstaid-1.3.7+forge1.20.1` | Forge | 1.20.1 |
-| `firstaid-1.3.7+fabric1.21.1` | Fabric | 1.21.1 |
-| `firstaid-1.3.7+neoforge1.21.1` | NeoForge | 1.21.1 |
-| `firstaid-1.3.7+fabric26.2` | Fabric | 26.2 |
-| `firstaid-1.3.7+neoforge26.2` | NeoForge | 26.2 |
-| `firstaid-1.3.7+fabric26.3` | Fabric | 26.3 |
-| `firstaid-1.3.7+neoforge26.3` | NeoForge | 26.3 |
-| `firstaid-1.3.7+fabric26.4` | Fabric | 26.4 |
-| `firstaid-1.3.7+neoforge26.4` | NeoForge | 26.4 |
+| `firstaid-1.3.8+forge1.20.1` | Forge | 1.20.1 |
+| `firstaid-1.3.8+fabric1.21.1` | Fabric | 1.21.1 |
+| `firstaid-1.3.8+neoforge1.21.1` | NeoForge | 1.21.1 |
+| `firstaid-1.3.8+fabric26.2` | Fabric | 26.2 |
+| `firstaid-1.3.8+neoforge26.2` | NeoForge | 26.2 |
+| `firstaid-1.3.8+fabric26.3` | Fabric | 26.3 |
+| `firstaid-1.3.8+neoforge26.3` | NeoForge | 26.3 |
+| `firstaid-1.3.8+fabric26.4` | Fabric | 26.4 |
+| `firstaid-1.3.8+neoforge26.4` | NeoForge | 26.4 |
 
-The 1.21.11 and 26.1 modules are legacy-only and no longer supported. The network protocol is unchanged from 1.3.6 (Forge `7.1`).
+The 1.21.11 and 26.1 modules are legacy-only and no longer supported. The network protocol is unchanged from 1.3.7 (Forge `7.1`).
 
-Full notes: [1.3.7](./1.3.7changelog.md) · [1.3.6](./1.3.6changelog.md) · [1.3.5](./1.3.5changelog.md) · [1.3.4](./1.3.4changelog.md) · [1.3.3](./1.3.3changelog.md) · [1.3.2](./1.3.2changelog.md) · [1.3.1](./1.3.1changelog.md)
+Full notes: [1.3.8](./1.3.8changelog.md) · [1.3.7](./1.3.7changelog.md) · [1.3.6](./1.3.6changelog.md) · [1.3.5](./1.3.5changelog.md) · [1.3.4](./1.3.4changelog.md) · [1.3.3](./1.3.3changelog.md) · [1.3.2](./1.3.2changelog.md) · [1.3.1](./1.3.1changelog.md)
 
 ---
 
